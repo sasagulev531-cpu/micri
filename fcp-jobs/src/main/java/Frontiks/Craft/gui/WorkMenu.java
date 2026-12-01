@@ -1,7 +1,8 @@
 package Frontiks.Craft.gui;
 
-import Frontiks.Craft.work.WorkManager;
+import Frontiks.Craft.mining.MiningSettings;
 import Frontiks.Craft.utils.color;
+import Frontiks.Craft.work.WorkManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -23,15 +24,35 @@ public class WorkMenu {
 
     private static final String WORK_SKULL_TEXTURE = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNGY5OWRjMzJhZDRlZGFkNTI5ODVlZmQ3ZTNhZWI0MmI0MzY1NDA3MTM3MzY3NDJmNmQ5YTNiOTFjMzVlZjg3MSJ9fX0=";
     private static final Map<UUID, Boolean> OPENED_FROM_HUB = new ConcurrentHashMap<>();
+    private static volatile MiningSettings defaultSettings;
+
+    public static void setDefaultSettings(MiningSettings settings) {
+        defaultSettings = settings;
+    }
+
+    /** Показывать ли кнопку «Задачи шахтёра» в меню работы (Задача 3.2). */
+    public static boolean shouldShowQuestButton(MiningSettings settings) {
+        return settings != null
+                && settings.questsEnabled()
+                && !settings.questsConfigV2().quests().isEmpty();
+    }
+
+    public static void openFromHub(Player p, MiningSettings settings) {
+        OPENED_FROM_HUB.put(p.getUniqueId(), Boolean.TRUE);
+        open(p, settings);
+    }
 
     public static void openFromHub(Player p) {
-        OPENED_FROM_HUB.put(p.getUniqueId(), Boolean.TRUE);
-        open(p);
+        openFromHub(p, defaultSettings);
+    }
+
+    public static void openDirect(Player p, MiningSettings settings) {
+        OPENED_FROM_HUB.put(p.getUniqueId(), Boolean.FALSE);
+        open(p, settings);
     }
 
     public static void openDirect(Player p) {
-        OPENED_FROM_HUB.put(p.getUniqueId(), Boolean.FALSE);
-        open(p);
+        openDirect(p, defaultSettings);
     }
 
     public static boolean isOpenedFromHub(UUID playerId) {
@@ -39,6 +60,11 @@ public class WorkMenu {
     }
 
     public static void open(Player p) {
+        open(p, defaultSettings);
+    }
+
+    public static void open(Player p, MiningSettings settings) {
+        MiningSettings eff = settings != null ? settings : defaultSettings;
         Inventory inv = Bukkit.createInventory(null, SIZE, color.color(TITLE));
 
         // Фоновое стекло
@@ -47,8 +73,10 @@ public class WorkMenu {
             inv.setItem(i, glass);
         }
 
-        // Кнопка "Задания шахтёра" (слот 12 — на месте старого магазина кирок)
-        inv.setItem(12, createQuestButton());
+        // Кнопка "Задачи шахтёра" (слот 12) — показывается ТОЛЬКО если квесты включены и не пусты
+        if (shouldShowQuestButton(eff)) {
+            inv.setItem(12, createQuestButton());
+        }
 
         // Кнопка "Начать/Закончить работу" (слот 14)
         inv.setItem(14, createWorkButton(p));

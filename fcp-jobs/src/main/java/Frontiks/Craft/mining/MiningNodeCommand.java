@@ -24,7 +24,8 @@ public final class MiningNodeCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "wand", "list", "info", "create", "delete", "restore", "restoreall",
-            "validate", "questvalidate", "reload", "cooldown", "cooldownall", "loot", "lootall", "applyall", "help");
+            "validate", "questvalidate", "reload", "cooldown", "cooldownall",
+            "loot", "lootall", "setlootpreset", "setgloballootpreset", "normalize", "applyall", "help");
     private static final List<String> LOOT_SUB = List.of("list", "add", "remove", "clear", "preset");
 
     private final JavaPlugin plugin;
@@ -109,6 +110,29 @@ public final class MiningNodeCommand implements CommandExecutor, TabCompleter {
             case "cooldownall" -> cooldownAll(p, args);
             case "loot" -> loot(p, args);
             case "lootall" -> lootAll(p, args);
+            case "setlootpreset" -> {
+                MiningNode node = targetNode(p);
+                if (node == null) return true;
+                try {
+                    manager.setLoot(node, LootTable.defaultMinePreset121());
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX
+                            + "&aПресет лута 1.21.11 (9 предметов, сумма весов 100%) установлен для узла &f"
+                            + manager.shortId(node.id) + "&a!"));
+                } catch (MiningNodeManager.MiningNodeException ex) {
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
+                }
+            }
+            case "setgloballootpreset" -> {
+                try {
+                    int updated = manager.setGlobalLoot(LootTable.defaultMinePreset121());
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX
+                            + "&aПресет лута 1.21.11 (9 предметов, сумма весов 100%) установлен для ВСЕХ узлов (&e"
+                            + updated + " шт.&a) и сохранён по умолчанию!"));
+                } catch (MiningNodeManager.MiningNodeException ex) {
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
+                }
+            }
+            case "normalize" -> normalize(p, args);
             case "applyall" -> {
                 MiningNode node = targetNode(p);
                 if (node == null) return true;
@@ -359,7 +383,40 @@ public final class MiningNodeCommand implements CommandExecutor, TabCompleter {
                     p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
                 }
             }
-            default -> p.sendMessage(color.color("&cНеизвестная подкоманда lootall: " + sub + ". Доступно: list, add, remove, clear"));
+            default -> p.sendMessage(color.color("&cНеизвестная подкоманда lootall: " + sub + ". Доступно: list, add, remove, clear, preset"));
+        }
+    }
+
+    private void normalize(Player p, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("all")) {
+            try {
+                MiningNodeManager.GlobalNormalizeSummary s = manager.normalizeAllNodesLoot();
+                p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX
+                        + "&aНормализация ВСЕХ узлов завершена (&f" + s.changedNodes() + "&7/&f" + s.totalNodes() + " изм.&a): "
+                        + "&7руд в предметы: &f" + s.totalOresConverted()
+                        + "&7, объединено дублей: &f" + s.totalDuplicatesMerged() + "&7."));
+            } catch (MiningNodeManager.MiningNodeException ex) {
+                p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
+            }
+            return;
+        }
+
+        MiningNode node = targetNode(p);
+        if (node == null) return;
+        try {
+            LootTable.NormalizeResult res = manager.normalizeNodeLoot(node);
+            if (!res.changed()) {
+                p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX
+                        + "&7Узел &f" + manager.shortId(node.id) + " &7уже нормализован (изменений нет)."));
+            } else {
+                p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX
+                        + "&aУзел &f" + manager.shortId(node.id) + " &aнормализован: "
+                        + "&7руд в предметы: &f" + res.convertedOres()
+                        + "&7, объединено дублей: &f" + res.mergedDuplicates()
+                        + "&7, пересортировано по весу: &f" + (res.reordered() ? "да" : "нет") + "&7."));
+            }
+        } catch (MiningNodeManager.MiningNodeException ex) {
+            p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
         }
     }
 
@@ -386,8 +443,11 @@ public final class MiningNodeCommand implements CommandExecutor, TabCompleter {
     private void sendHelp(Player p, String label) {
         p.sendMessage(color.color("&8---- &6/" + label + " &8----"));
         p.sendMessage(color.color("&e/" + label + " wand &7— получить маркер шахты"));
+        p.sendMessage(color.color("&e/" + label + " setgloballootpreset &7— поставить эталонный пресет (9 ресурсов) на ВСЕ узлы"));
+        p.sendMessage(color.color("&e/" + label + " setlootpreset &7— поставить пресет на узел в прицеле"));
+        p.sendMessage(color.color("&e/" + label + " normalize [all] &7— убрать дубли, заменить *_ORE на ресурсы и отсортировать"));
         p.sendMessage(color.color("&e/" + label + " applyall &7— скопировать настройки узла в прицеле на ВСЕ узлы"));
-        p.sendMessage(color.color("&e/" + label + " lootall list|add|remove|clear &7— изменить лут сразу у ВСЕХ узлов"));
+        p.sendMessage(color.color("&e/" + label + " lootall list|add|remove|clear|preset &7— изменить лут сразу у ВСЕХ узлов"));
         p.sendMessage(color.color("&e/" + label + " cooldownall <сек> &7— задать кулдаун сразу ВСЕМ узлам"));
         p.sendMessage(color.color("&e/" + label + " restoreall &7— восстановить сразу все истощённые узлы"));
         p.sendMessage(color.color("&e/" + label + " list / info / create / delete / restore &7— работа с одним узлом"));
@@ -413,6 +473,9 @@ public final class MiningNodeCommand implements CommandExecutor, TabCompleter {
             return SUBCOMMANDS.stream().filter(s -> s.startsWith(prefix)).collect(Collectors.toList());
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("normalize") && args.length == 2) {
+            return "all".startsWith(args[1].toLowerCase(Locale.ROOT)) ? List.of("all") : List.of();
+        }
         if (sub.equals("loot") || sub.equals("lootall")) {
             if (args.length == 2) {
                 String prefix = args[1].toLowerCase(Locale.ROOT);

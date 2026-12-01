@@ -395,6 +395,46 @@ public final class MiningNodeManager {
         return count;
     }
 
+    /** Нормализует лут одного узла (_ORE -> предмет, объединение дублей, сортировка по убыванию шанса). */
+    public LootTable.NormalizeResult normalizeNodeLoot(MiningNode node) throws MiningNodeException {
+        synchronized (node) {
+            LootTable.NormalizeResult res = LootTable.normalizeLootList(node.loot);
+            if (!res.entries().isEmpty()) {
+                setLoot(node, res.entries());
+            }
+            return res;
+        }
+    }
+
+    /** Нормализует лут у ВСЕХ узлов шахты и в шаблоне по умолчанию hrabota.yml. */
+    public record GlobalNormalizeSummary(int totalNodes, int changedNodes, int totalOresConverted, int totalDuplicatesMerged) {}
+
+    public GlobalNormalizeSummary normalizeAllNodesLoot() throws MiningNodeException {
+        LootTable.NormalizeResult defRes = LootTable.normalizeLootList(settings.defaultLoot());
+        if (!defRes.entries().isEmpty()) {
+            settings.saveDefaultLoot(defRes.entries());
+        }
+        int totalNodes = 0;
+        int changedNodes = 0;
+        int totalOres = 0;
+        int totalDups = 0;
+        for (MiningNode n : snapshot()) {
+            totalNodes++;
+            synchronized (n) {
+                LootTable.NormalizeResult nr = LootTable.normalizeLootList(n.loot);
+                if (nr.changed()) {
+                    changedNodes++;
+                    totalOres += nr.convertedOres();
+                    totalDups += nr.mergedDuplicates();
+                    if (!nr.entries().isEmpty()) {
+                        setLoot(n, nr.entries());
+                    }
+                }
+            }
+        }
+        return new GlobalNormalizeSummary(totalNodes, changedNodes, totalOres, totalDups);
+    }
+
     /** Задаёт глобальный кулдаун в конфиге и сразу обновляет его у ВСЕХ существующих узлов. */
     public int setGlobalCooldownSeconds(int seconds) {
         int clamped = Math.max(0, Math.min(86400, seconds));
@@ -461,6 +501,8 @@ public final class MiningNodeManager {
         }
 
         e.setCancelled(true); // никакого ванильного дропа/XP по узлам
+        e.setDropItems(false);
+        e.setExpToDrop(0);
 
         if (!WorkManager.isWorking(p)) {
             WorkManager.notifyNeedJob(p);
@@ -731,7 +773,8 @@ public final class MiningNodeManager {
     }
 
     private void giveLoot(Player p, Location dropAt, Map<String, Integer> drops) {
-        if (drops.isEmpty()) return;
+        if (drops == null || drops.isEmpty()) return;
+        // Гарантия Задачи 2: выдаём не более ОДНОГО вида ресурса за разрушение узла
         for (Map.Entry<String, Integer> entry : drops.entrySet()) {
             Material material = Material.matchMaterial(entry.getKey());
             if (material == null) {
@@ -749,6 +792,7 @@ public final class MiningNodeManager {
                     p.getWorld().dropItemNaturally(dropAt.clone().add(0.5, 0.5, 0.5), rest);
                 }
             }
+            break;
         }
     }
 

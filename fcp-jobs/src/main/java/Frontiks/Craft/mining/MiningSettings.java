@@ -48,9 +48,10 @@ public final class MiningSettings {
 
     // quests v2
     private QuestV2Models.QuestsConfig questsConfigV2 = QuestV2Models.QuestsConfig.empty();
+    private String questsSource = "файл отсутствует";
 
     // legacy v1 compatibility fields
-    private boolean questsEnabled = true;
+    private boolean questsEnabled = false;
     private String timezone = "Europe/Moscow";
     private int dailyCount = 3;
     private int weeklyCount = 3;
@@ -140,29 +141,93 @@ public final class MiningSettings {
 
                 // Рабочий конфиг plugins/FCP-Jobs/quests.yml: создаётся только при первом запуске и никогда не перезаписывается
                 File qFile = new File(dataFolder, "quests.yml");
-                if (!qFile.exists()) {
+                boolean existedBefore = qFile.exists();
+                if (!existedBefore) {
                     try (InputStream in = plugin.getResource("quests.yml")) {
                         if (in != null) {
                             Files.copy(in, qFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                         } else {
-                            Files.writeString(qFile.toPath(), "version: 2\nenabled: true\nquests: []\n", StandardCharsets.UTF_8);
+                            Files.writeString(qFile.toPath(), "version: 2\nenabled: false\nquests: []\n", StandardCharsets.UTF_8);
                         }
                     }
                 }
 
+                if (!qFile.exists()) {
+                    questsSource = "файл отсутствует";
+                    questsConfigV2 = QuestV2Models.QuestsConfig.empty();
+                    questsEnabled = false;
+                    return;
+                }
+
                 String rawYaml = Files.readString(qFile.toPath(), StandardCharsets.UTF_8);
                 QuestV2Models.ParseResult res = parser.parseYamlString(rawYaml, "quests.yml");
+                questsSource = "quests.yml (" + res.sourceFormat() + ")";
                 applyParsedQuests(res);
             } catch (Exception e) {
                 configErrors.add("Не удалось прочитать plugins/FCP-Jobs/quests.yml: " + e.getMessage());
+                questsSource = "файл отсутствует / ошибка чтения";
                 questsConfigV2 = QuestV2Models.QuestsConfig.empty();
+                questsEnabled = false;
             }
             return;
         }
 
-        // Без plugin-инстанса (unit-тесты конструктора по умолчанию) — пустой конфиг без зашитых квестов
+        // Без plugin-инстанса (unit-тесты конструктора по умолчанию) — пустой выключенный конфиг без зашитых квестов
+        questsSource = "файл отсутствует";
         questsConfigV2 = QuestV2Models.QuestsConfig.empty();
+        questsEnabled = false;
     }
+
+    /**
+     * Принудительно ставит enabled: false в plugins/FCP-Jobs/quests.yml, НЕ трогая список quests: и комментарии,
+     * и перезагружает конфиг (для /qadmin off, Задача 3.6).
+     */
+    public boolean forceDisableQuestsOnDisk() {
+        if (plugin == null) {
+            this.questsConfigV2 = QuestV2Models.QuestsConfig.empty();
+            this.questsEnabled = false;
+            return true;
+        }
+        try {
+            File dataFolder = plugin.getDataFolder();
+            if (!dataFolder.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dataFolder.mkdirs();
+            }
+            File qFile = new File(dataFolder, "quests.yml");
+            String current = qFile.exists()
+                    ? Files.readString(qFile.toPath(), StandardCharsets.UTF_8)
+                    : "version: 2\nenabled: false\nquests: []\n";
+            String patched = patchYamlEnabledFalse(current);
+            Files.writeString(qFile.toPath(), patched, StandardCharsets.UTF_8);
+            reload();
+            plugin.getLogger().info("[QuestsConfig] Квесты принудительно отключены (/qadmin off) в plugins/FCP-Jobs/quests.yml.");
+            return true;
+        } catch (Exception e) {
+            plugin.getLogger().severe("[QuestsConfig] Не удалось записать enabled: false в quests.yml: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Аккуратная замена/вставка верхнеуровневого ключа enabled: false без перезаписи quests: и комментариев. */
+    public static String patchYamlEnabledFalse(String rawYaml) {
+        if (rawYaml == null || rawYaml.isBlank()) {
+            return "version: 2\nenabled: false\nquests: []\n";
+        }
+        java.util.regex.Pattern topEnabled = java.util.regex.Pattern.compile("(?m)^enabled\\s*:.*$");
+        java.util.regex.Matcher m = topEnabled.matcher(rawYaml);
+        if (m.find()) {
+            return m.replaceFirst("enabled: false");
+        }
+        java.util.regex.Pattern topVersion = java.util.regex.Pattern.compile("(?m)^(version\\s*:.*)$");
+        java.util.regex.Matcher vm = topVersion.matcher(rawYaml);
+        if (vm.find()) {
+            return vm.replaceFirst("$1\nenabled: false");
+        }
+        return "enabled: false\n" + rawYaml;
+    }
+
+    public String questsSource() { return questsSource; }
 
     private void applyParsedQuests(QuestV2Models.ParseResult res) {
         this.questsConfigV2 = res.config();

@@ -42,6 +42,7 @@ public final class JobsPlugin extends JavaPlugin {
         WorkManager.init(this);
 
         MiningSettings settings = new MiningSettings(this);
+        WorkMenu.setDefaultSettings(settings);
         for (String err : settings.configErrors()) {
             getLogger().warning("[QuestsConfig] " + err);
         }

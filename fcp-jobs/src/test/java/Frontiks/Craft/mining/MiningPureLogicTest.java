@@ -137,6 +137,52 @@ class MiningPureLogicTest {
     }
 
     @Test
+    void defaultMinePresetHas9EntriesSumOneAndRollAlwaysReturnsSingleKey() {
+        List<LootEntry> preset = LootTable.defaultMinePreset121();
+        assertEquals(9, preset.size(), "Пресет должен содержать ровно 9 ресурсов");
+        assertEquals(
+                List.of("COBBLESTONE", "COAL", "RAW_COPPER", "RAW_IRON", "RAW_GOLD",
+                        "REDSTONE", "LAPIS_LAZULI", "DIAMOND", "EMERALD"),
+                preset.stream().map(e -> e.material).toList()
+        );
+        double sum = preset.stream().mapToDouble(e -> e.chance).sum();
+        assertEquals(1.0, sum, 1e-9, "Сумма весов пресета должна быть ровно 1.0");
+
+        Random rng = new Random(999L);
+        for (int i = 0; i < 500; i++) {
+            Map<String, Integer> drops = LootTable.roll(preset, rng);
+            assertEquals(1, drops.size(), "roll обязан возвращать ровно 1 ключ");
+        }
+    }
+
+    @Test
+    void normalizeLootListMergesDuplicatesConvertsOresAndSortsDescending() {
+        List<LootEntry> messy = List.of(
+                new LootEntry("DIAMOND_ORE", 1, 2, 0.05),
+                new LootEntry("COAL_ORE", 1, 3, 0.20),
+                new LootEntry("COAL", 2, 4, 0.15),
+                new LootEntry("COBBLESTONE", 2, 6, 0.50)
+        );
+        LootTable.NormalizeResult res = LootTable.normalizeLootList(messy);
+        assertTrue(res.changed());
+        assertEquals(2, res.convertedOres());
+        assertEquals(1, res.mergedDuplicates());
+        assertTrue(res.reordered());
+        assertEquals(3, res.entries().size());
+
+        assertEquals("COBBLESTONE", res.entries().get(0).material);
+        assertEquals(0.50, res.entries().get(0).chance, 1e-6);
+
+        assertEquals("COAL", res.entries().get(1).material);
+        assertEquals(1, res.entries().get(1).min);
+        assertEquals(4, res.entries().get(1).max);
+        assertEquals(0.35, res.entries().get(1).chance, 1e-6);
+
+        assertEquals("DIAMOND", res.entries().get(2).material);
+        assertEquals(0.05, res.entries().get(2).chance, 1e-6);
+    }
+
+    @Test
     void outlineComputerDeduplicatesSharedEdgesAndHidesFullyEnclosedNode() {
         // Все грани закрыты -> 0 рёбер
         boolean[] closed = {false, false, false, false, false, false};

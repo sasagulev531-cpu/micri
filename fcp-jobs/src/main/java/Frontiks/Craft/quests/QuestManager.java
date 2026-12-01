@@ -175,11 +175,15 @@ public final class QuestManager {
     public List<QuestEngineV2.QuestView> viewsFor(Player player) {
         lock.lock();
         try {
+            QuestV2Models.QuestsConfig qcfg = settings.questsConfigV2();
             PlayerQuestProfile profile = profiles.computeIfAbsent(player.getUniqueId(), k -> new PlayerQuestProfile());
-            QuestEngineV2.PlayerContext ctx = contextOf(player);
-            boolean synced = QuestEngineV2.ensureSynced(profile, settings.questsConfigV2(), System.currentTimeMillis(), rng);
+            boolean synced = QuestEngineV2.ensureSynced(profile, qcfg, System.currentTimeMillis(), rng);
             if (synced) markDirty();
-            return QuestEngineV2.buildViews(profile, settings.questsConfigV2(), ctx, System.currentTimeMillis(), rng);
+            if (!qcfg.enabled() || qcfg.quests().isEmpty()) {
+                return List.of();
+            }
+            QuestEngineV2.PlayerContext ctx = contextOf(player);
+            return QuestEngineV2.buildViews(profile, qcfg, ctx, System.currentTimeMillis(), rng);
         } finally {
             lock.unlock();
         }
@@ -189,8 +193,14 @@ public final class QuestManager {
         if (player == null || questId == null || questId.isBlank()) return false;
         lock.lock();
         try {
-            PlayerQuestProfile profile = profiles.computeIfAbsent(player.getUniqueId(), k -> new PlayerQuestProfile());
             QuestV2Models.QuestsConfig qcfg = settings.questsConfigV2();
+            PlayerQuestProfile profile = profiles.computeIfAbsent(player.getUniqueId(), k -> new PlayerQuestProfile());
+            if (!qcfg.enabled() || qcfg.quests().isEmpty()) {
+                if (QuestEngineV2.ensureSynced(profile, qcfg, System.currentTimeMillis(), rng)) {
+                    markDirty();
+                }
+                return false;
+            }
             boolean ok = QuestEngineV2.acceptQuest(profile, qcfg, contextOf(player), questId, System.currentTimeMillis(), rng);
             if (ok) {
                 markDirty();
@@ -339,6 +349,33 @@ public final class QuestManager {
                 }
             }
             if (anyDirty) markDirty();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Очищает корзины квестов всем онлайн-игрокам и всем загруженным профилям и сохраняет mining-quests.yml (/qadmin off). */
+    public int clearAllBucketsAndFlush() {
+        lock.lock();
+        try {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                profiles.computeIfAbsent(online.getUniqueId(), k -> new PlayerQuestProfile());
+            }
+            int cleanedProfiles = 0;
+            for (PlayerQuestProfile profile : profiles.values()) {
+                boolean hadAny = false;
+                for (PlayerQuestProfile.CategoryBucket b : profile.categories.values()) {
+                    if (!b.quests.isEmpty() || !b.periodKey.isEmpty()) {
+                        b.quests.clear();
+                        b.periodKey = "";
+                        hadAny = true;
+                    }
+                }
+                if (hadAny) cleanedProfiles++;
+            }
+            saveAllNow();
+            plugin.getLogger().info("[Quests] Очищены корзины квестов у профилей: " + cleanedProfiles);
+            return cleanedProfiles;
         } finally {
             lock.unlock();
         }

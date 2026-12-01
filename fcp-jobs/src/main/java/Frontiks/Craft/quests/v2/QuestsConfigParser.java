@@ -69,7 +69,8 @@ public final class QuestsConfigParser {
 
     private ParseResult parseV2(Map<?, ?> root, String source) {
         List<String> errors = new ArrayList<>();
-        boolean enabled = bool(root.get("enabled"), true);
+        // По умолчанию false, если ключ enabled отсутствует (Задача 3.1)
+        boolean enabled = bool(root.get("enabled"), false);
 
         Map<?, ?> defaultsMap = asMap(root.get("defaults"));
         String tzRaw = str(defaultsMap.get("timezone"));
@@ -175,7 +176,7 @@ public final class QuestsConfigParser {
                 enabled, timezone, defaultManualAccept, defaultRequireWorking,
                 whitelist, periods, quests, questsById
         );
-        return new ParseResult(cfg, errors);
+        return new ParseResult(cfg, errors, "v2");
     }
 
     private QuestSpec parseQuestV2(Map<?, ?> qMap,
@@ -501,7 +502,7 @@ public final class QuestsConfigParser {
 
     private ParseResult parseLegacyV1(Map<?, ?> root, String source) {
         List<String> errors = new ArrayList<>();
-        boolean enabled = bool(root.get("enabled"), true);
+        boolean enabled = bool(root.get("enabled"), false);
         String tzRaw = str(root.get("timezone"));
         if (tzRaw.isEmpty()) tzRaw = "Europe/Moscow";
         ZoneId timezone = parseZone(tzRaw, source + " → timezone", errors);
@@ -525,10 +526,15 @@ public final class QuestsConfigParser {
         convertV1Pool(weeklySec.get("pool"), "weekly", true, source + " → weekly.pool",
                 periods, quests, questsById, seenIds, errors);
 
+        if (!quests.isEmpty()) {
+            errors.add(0, source + ": quests.yml в старом формате v1 — найдено " + quests.size()
+                    + " заданий, они будут загружены. Чтобы отключить — замените файл на формат v2 с enabled: false (или выполните /qadmin off)");
+        }
+
         QuestsConfig cfg = new QuestsConfig(
                 enabled, timezone, false, true, List.of(), periods, quests, questsById
         );
-        return new ParseResult(cfg, errors);
+        return new ParseResult(cfg, errors, "legacy v1");
     }
 
     private void convertV1Pool(Object rawPool,

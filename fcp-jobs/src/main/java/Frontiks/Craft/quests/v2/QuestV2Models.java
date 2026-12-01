@@ -163,12 +163,17 @@ public final class QuestV2Models {
             p.put("daily", new PeriodTemplate("daily", PeriodKind.DAILY, 1, 3));
             p.put("weekly", new PeriodTemplate("weekly", PeriodKind.WEEKLY, 7, 3));
             p.put("once", new PeriodTemplate("once", PeriodKind.ONCE, 0, Integer.MAX_VALUE));
-            return new QuestsConfig(true, ZoneId.of("Europe/Moscow"), false, true, List.of(), p, List.of(), Map.of());
+            return new QuestsConfig(false, ZoneId.of("Europe/Moscow"), false, true, List.of(), p, List.of(), Map.of());
         }
     }
 
     public record ParseResult(
             QuestsConfig config,
-            List<String> errors
-    ) {}
+            List<String> errors,
+            String sourceFormat
+    ) {
+        public ParseResult(QuestsConfig config, List<String> errors) {
+            this(config, errors, "v2");
+        }
+    }
 }

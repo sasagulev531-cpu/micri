@@ -83,7 +83,7 @@ public final class QuestsMenuListener implements Listener {
             if (rt == QuestsMenu.ReturnTarget.WORK_MENU) {
                 MenuManager.removeMenu(p.getUniqueId());
                 QuestsMenu.clearState(p.getUniqueId());
-                WorkMenu.open(p);
+                WorkMenu.open(p, settings);
                 return;
             }
             if (rt == QuestsMenu.ReturnTarget.HUB_MENU) {

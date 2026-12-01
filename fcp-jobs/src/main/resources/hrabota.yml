@@ -163,15 +163,44 @@ mining:
   # Визуальный материал истощённого узла (после выдачи лута, пока идёт кулдаун)
   depleted-material: COBBLESTONE
   # Лут по умолчанию при полном разрушении последней стадии узла
+  # (из 1 узла выпадает ровно 1 вид ресурса; сумма весов = 1.00)
   loot:
     - material: COBBLESTONE
       min: 2
-      max: 4
-      chance: 1.0
+      max: 6
+      chance: 0.30
     - material: COAL
       min: 1
-      max: 1
+      max: 4
       chance: 0.25
+    - material: RAW_COPPER
+      min: 1
+      max: 4
+      chance: 0.12
+    - material: RAW_IRON
+      min: 1
+      max: 3
+      chance: 0.10
+    - material: RAW_GOLD
+      min: 1
+      max: 2
+      chance: 0.06
+    - material: REDSTONE
+      min: 2
+      max: 6
+      chance: 0.06
+    - material: LAPIS_LAZULI
+      min: 2
+      max: 6
+      chance: 0.05
+    - material: DIAMOND
+      min: 1
+      max: 1
+      chance: 0.04
+    - material: EMERALD
+      min: 1
+      max: 1
+      chance: 0.02
   # Палитра материалов для переключения в GUI настройки узла (/miningnode)
   editable-materials:
     - TUFF

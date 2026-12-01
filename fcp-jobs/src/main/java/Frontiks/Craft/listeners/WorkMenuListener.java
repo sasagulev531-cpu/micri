@@ -49,7 +49,7 @@ public class WorkMenuListener implements Listener {
             if (jobId != null) {
                 MenuManager.removeMenu(p.getUniqueId());
                 WorkHubMenu.clearState(p.getUniqueId());
-                WorkMenu.openFromHub(p);
+                WorkMenu.openFromHub(p, settings);
             }
             return;
         }
@@ -74,8 +74,11 @@ public class WorkMenuListener implements Listener {
             return;
         }
 
-        // Слот 12 - Задачи шахтёра (открываем GUI напрямую, чтобы не конфликтовать с FCP-Quests /quests)
+        // Слот 12 - Задачи шахтёра (доступен ТОЛЬКО если квесты включены и не пусты)
         if (slot == 12) {
+            if (!WorkMenu.shouldShowQuestButton(settings)) {
+                return;
+            }
             MenuManager.removeMenu(p.getUniqueId());
             if (!p.hasPermission("fcp.jobs.quests")) {
                 p.closeInventory();
@@ -105,7 +108,7 @@ public class WorkMenuListener implements Listener {
             }
 
             p.closeInventory();
-            WorkMenu.open(p);
+            WorkMenu.open(p, settings);
         }
     }
 

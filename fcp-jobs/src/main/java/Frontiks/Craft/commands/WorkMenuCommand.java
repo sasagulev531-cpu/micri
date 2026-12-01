@@ -35,7 +35,7 @@ public class WorkMenuCommand implements CommandExecutor {
             if (args.length > 0) {
                 String arg = args[0].trim().toLowerCase(Locale.ROOT);
                 if (arg.equals("miner") || arg.equals("mine") || arg.equals("shahta") || arg.equals("шахтер") || arg.equals("шахтёр")) {
-                    WorkMenu.openDirect(p);
+                    WorkMenu.openDirect(p, settings);
                     return true;
                 }
             }

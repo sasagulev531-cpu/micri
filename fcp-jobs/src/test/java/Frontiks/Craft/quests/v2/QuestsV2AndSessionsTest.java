@@ -3,6 +3,7 @@ package Frontiks.Craft.quests.v2;
 import Frontiks.Craft.actions.ActionKind;
 import Frontiks.Craft.actions.ActionKindRegistry;
 import Frontiks.Craft.actions.JobAction;
+import Frontiks.Craft.gui.WorkMenu;
 import Frontiks.Craft.jobs.JobKind;
 import Frontiks.Craft.jobs.JobRegistry;
 import Frontiks.Craft.mining.MiningSettings;
@@ -69,7 +70,9 @@ class QuestsV2AndSessionsTest {
 
         QuestsConfigParser parser = new QuestsConfigParser(ActionKindRegistry.withBuiltins(), JobRegistry.withDefaultMiner());
         ParseResult res = parser.parseYamlString(legacyV1, "quests.yml");
-        assertTrue(res.errors().isEmpty(), () -> "Не должно быть ошибок: " + res.errors());
+        assertEquals("legacy v1", res.sourceFormat());
+        assertEquals(1, res.errors().size(), () -> "Ожидалось ровно 1 предупреждение о legacy v1: " + res.errors());
+        assertTrue(res.errors().get(0).contains("старом формате v1"));
         assertEquals(2, res.config().quests().size());
 
         QuestSpec daily = res.config().questsById().get("daily_coal_24");
@@ -95,6 +98,7 @@ class QuestsV2AndSessionsTest {
     void r9_2_typoInEventReportsExactPathAndKeepsValidQuests() {
         String yamlWithTypo = """
                 version: 2
+                enabled: true
                 quests:
                   - id: good_quest
                     category: daily
@@ -129,6 +133,7 @@ class QuestsV2AndSessionsTest {
     void r9_3_allAndAnyGroupsAndNoOverflowBetweenSteps() {
         String yaml = """
                 version: 2
+                enabled: true
                 periods:
                   daily: { template: daily, count: 5 }
                 quests:
@@ -182,6 +187,7 @@ class QuestsV2AndSessionsTest {
     void r9_4_timeConditionAccumulatesMinutesOnlyWhileWorkingAsJob() {
         String yaml = """
                 version: 2
+                enabled: true
                 quests:
                   - id: q_time_shift
                     category: daily
@@ -266,6 +272,7 @@ class QuestsV2AndSessionsTest {
     void r9_6_singlePayoutRetryAnd30MinuteAutoRetryCap() {
         String yaml = """
                 version: 2
+                enabled: true
                 quests:
                   - id: q_pay_test
                     category: daily
@@ -326,6 +333,7 @@ class QuestsV2AndSessionsTest {
     void r9_7_onceUnlockTriggersOnlyAfterCompletionAndPayout() {
         String yaml = """
                 version: 2
+                enabled: true
                 quests:
                   - id: stage_1
                     category: once
@@ -475,6 +483,7 @@ class QuestsV2AndSessionsTest {
         // Проверяем min-depth / max-depth и старый формат сохранения игрока
         String yaml = """
                 version: 2
+                enabled: true
                 quests:
                   - id: q_depth
                     category: daily
@@ -525,6 +534,7 @@ class QuestsV2AndSessionsTest {
 
         String yaml = """
                 version: 2
+                enabled: true
                 quests:
                   - id: q_custom_geode
                     category: daily
@@ -567,6 +577,7 @@ class QuestsV2AndSessionsTest {
         QuestsConfigParser parser = new QuestsConfigParser(ActionKindRegistry.withBuiltins(), JobRegistry.withDefaultMiner());
         QuestsConfig withQuest = parser.parseYamlString("""
                 version: 2
+                enabled: true
                 quests:
                   - id: temp_quest
                     category: daily
@@ -580,5 +591,67 @@ class QuestsV2AndSessionsTest {
 
         QuestsConfig afterDelete = parser.parseYamlString("version: 2\nenabled: true\nquests: []\n", "quests.yml").config();
         assertEquals(0, QuestEngineV2.buildViews(profile, afterDelete, PlayerContext.DEFAULT_MINER, 2000L, new Random(1)).size());
+    }
+
+    // Задача 3: квесты выключены по умолчанию, ensureSynced очищает корзины при enabled=false, кнопка WorkMenu скрыта
+    @Test
+    void r9_14_questsDisabledByDefaultEnsureSyncedClearsBucketsAndWorkButtonHidden() throws Exception {
+        MiningSettings defaultSettings = new MiningSettings();
+        assertFalse(defaultSettings.questsEnabled(), "По умолчанию квесты должны быть выключены");
+        assertFalse(WorkMenu.shouldShowQuestButton(defaultSettings),
+                "Кнопка «Задачи шахтёра» не должна показываться, когда квесты выключены/пусты");
+
+        // Дефолтный resources/quests.yml обязан иметь enabled: false
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("quests.yml")) {
+            assertNotNull(in);
+            String defaultQuestsYaml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            ParseResult pr = new QuestsConfigParser(ActionKindRegistry.withBuiltins(), JobRegistry.withDefaultMiner())
+                    .parseYamlString(defaultQuestsYaml, "quests.yml");
+            assertFalse(pr.config().enabled(), "resources/quests.yml должен иметь enabled: false");
+            assertTrue(pr.config().quests().isEmpty());
+        }
+
+        // Если ключ enabled вообще опущен — парсер обязан ставить false
+        QuestsConfigParser parser = new QuestsConfigParser(ActionKindRegistry.withBuiltins(), JobRegistry.withDefaultMiner());
+        QuestsConfig omittedEnabled = parser.parseYamlString("""
+                version: 2
+                quests:
+                  - id: q1
+                    category: daily
+                    steps:
+                      - all:
+                          - { event: MINE, material: COAL, amount: 5 }
+                    rewards: { coins: 50 }
+                """, "quests.yml").config();
+        assertFalse(omittedEnabled.enabled(), "При отсутствии ключа enabled по умолчанию должно быть false");
+
+        // Сначала выдаём задание при enabled: true, затем выключаем конфиг -> ensureSynced очищает корзину и возвращает true
+        QuestsConfig enabledCfg = parser.parseYamlString("""
+                version: 2
+                enabled: true
+                quests:
+                  - id: q1
+                    category: daily
+                    steps:
+                      - all:
+                          - { event: MINE, material: COAL, amount: 5 }
+                    rewards: { coins: 50 }
+                """, "quests.yml").config();
+        PlayerQuestProfile profile = new PlayerQuestProfile();
+        assertEquals(1, QuestEngineV2.buildViews(profile, enabledCfg, PlayerContext.DEFAULT_MINER, 1000L, new Random(1)).size());
+        assertFalse(profile.bucket("daily").quests.isEmpty());
+
+        QuestsConfig disabledCfg = parser.parseYamlString("version: 2\nenabled: false\nquests: []\n", "quests.yml").config();
+        assertTrue(QuestEngineV2.ensureSynced(profile, disabledCfg, 2000L, new Random(1)),
+                "ensureSynced при enabled=false должен вернуть true, если очистил непустые корзины");
+        assertTrue(profile.bucket("daily").quests.isEmpty(), "Корзины профиля должны быть полностью очищены");
+        assertFalse(QuestEngineV2.ensureSynced(profile, disabledCfg, 3000L, new Random(1)),
+                "Повторный ensureSynced по уже очищенному профилю возвращает false");
+
+        // Проверяем точечное редактирование YAML для /qadmin off без потери комментариев и quests:
+        String patched = MiningSettings.patchYamlEnabledFalse("# мой комментарий\nversion: 2\nenabled: true\nquests:\n  - id: keep_me\n");
+        assertTrue(patched.contains("enabled: false"));
+        assertTrue(patched.contains("# мой комментарий"));
+        assertTrue(patched.contains("- id: keep_me"));
     }
 }

@@ -57,20 +57,43 @@ public final class MiningNodeMenuListener implements Listener {
 
         ClickType click = e.getClick();
 
-        // Клик по предмету в НИЖНЕМ инвентаре игрока -> быстрое добавление этого предмета в лут узла!
+        // Клик по предмету в НИЖНЕМ инвентаре игрока -> быстрое добавление этого предмета в лут узла (без дублей)!
         if (e.getClickedInventory() != null && e.getClickedInventory().equals(p.getInventory())) {
             ItemStack clicked = e.getCurrentItem();
             if (clicked == null || clicked.getType() == Material.AIR || MiningWand.isWand(plugin, clicked)) {
                 return;
             }
+            String normMatName = LootTable.normalizeDropMaterial(clicked.getType().name());
+            Material normMat = Material.matchMaterial(normMatName);
+            String finalMat = normMat != null ? normMat.name() : clicked.getType().name();
+
             int amt = Math.max(1, clicked.getAmount());
-            double chance = click.isRightClick() ? 0.25 : 1.0;
             List<LootEntry> loot = new ArrayList<>(node.loot);
-            loot.add(new LootEntry(clicked.getType().name(), 1, amt, chance));
+            int existingIdx = -1;
+            for (int i = 0; i < loot.size(); i++) {
+                if (loot.get(i).material.equalsIgnoreCase(finalMat)) {
+                    existingIdx = i;
+                    break;
+                }
+            }
+
             try {
-                manager.setLoot(node, loot);
-                p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&aВ лут добавлен: &f"
-                        + clicked.getType().name() + " &7x1–" + amt + " (" + Math.round(chance * 100) + "%)"));
+                if (existingIdx >= 0) {
+                    LootEntry prev = loot.get(existingIdx);
+                    double nextChance = Math.min(1.0, LootTable.round4(prev.chance + 0.10));
+                    int nextMax = Math.max(prev.max, amt);
+                    loot.set(existingIdx, new LootEntry(finalMat, prev.min, nextMax, nextChance));
+                    manager.setLoot(node, loot);
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&aМатериал &f" + finalMat
+                            + " &aуже есть в списке — вес увеличен на +10% (теперь &e"
+                            + LootEntry.formatPercent(nextChance) + "&a, x" + prev.min + "–" + nextMax + ")."));
+                } else {
+                    double chance = click.isRightClick() ? 0.25 : 1.0;
+                    loot.add(new LootEntry(finalMat, 1, amt, chance));
+                    manager.setLoot(node, loot);
+                    p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&aВ лут добавлен: &f"
+                            + finalMat + " &7x1–" + amt + " (" + LootEntry.formatPercent(chance) + ")"));
+                }
             } catch (MiningNodeManager.MiningNodeException ex) {
                 p.sendMessage(color.color(Frontiks.Craft.utils.Msg.PREFIX + "&c" + ex.getMessage()));
             }

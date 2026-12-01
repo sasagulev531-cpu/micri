@@ -90,20 +90,30 @@ public final class MiningNodeMenu {
 
         // Лут (слот 20) — прямое редактирование в меню + кликом по предмету из инвентаря!
         List<String> lootLore = new ArrayList<>();
+        lootLore.add("&eИз узла выпадает ОДИН ресурс, шанс = вес / сумма весов");
+        lootLore.add("");
         lootLore.add("&aКликните предметом в СВОЁМ инвентаре:");
         lootLore.add("&7• ЛКМ по предмету — добавить в лут (100%, кол-во пачки)");
         lootLore.add("&7• ПКМ по предмету — добавить с шансом 25%");
+        lootLore.add("&7• Повторный клик по существующему — &a+10% &7к весу (без дубля)");
         lootLore.add("&7• Shift+ПКМ по сундуку — удалить последнюю строку");
         lootLore.add("&7• СКМ / Q по сундуку — очистить весь лут");
         lootLore.add("");
         if (node.loot.isEmpty()) {
             lootLore.add("&cЛут ПУСТ — предметы выпадать не будут!");
         } else {
-            lootLore.add("&fТекущий лут:");
+            double totalWeight = 0.0;
+            for (LootEntry e : node.loot) {
+                if (e != null && e.chance > 0.0) totalWeight += e.chance;
+            }
+            lootLore.add("&fТекущий лут &8(сумма весов: " + LootEntry.formatPercent(totalWeight) + ")&f:");
             for (int i = 0; i < node.loot.size(); i++) {
                 LootEntry e = node.loot.get(i);
+                String realShare = totalWeight > 0.0
+                        ? " &8→ реал. &e" + LootEntry.formatPercent(e.chance / totalWeight)
+                        : "";
                 lootLore.add("&8" + (i + 1) + ". &f" + e.material + " &7x" + e.min + "–" + e.max
-                        + " &8(" + LootEntry.formatPercent(e.chance) + ")");
+                        + " &8(вес " + LootEntry.formatPercent(e.chance) + ")" + realShare);
             }
         }
         inv.setItem(20, named(Material.CHEST, "&6Лут узла", lootLore));

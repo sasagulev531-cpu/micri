@@ -145,7 +145,17 @@ public final class QuestEngineV2 {
                                        QuestsConfig config,
                                        long nowMs,
                                        Random rng) {
-        if (!config.enabled()) return false;
+        if (!config.enabled()) {
+            boolean cleared = false;
+            for (CategoryBucket bucket : profile.categories.values()) {
+                if (!bucket.quests.isEmpty() || !bucket.periodKey.isEmpty()) {
+                    bucket.quests.clear();
+                    bucket.periodKey = "";
+                    cleared = true;
+                }
+            }
+            return cleared;
+        }
         boolean changed = false;
         Random random = rng != null ? rng : new Random();
         Set<String> unlockTargets = collectAllUnlockTargets(config);
@@ -345,6 +355,9 @@ public final class QuestEngineV2 {
                                              long nowMs,
                                              Random rng) {
         ensureSynced(profile, config, nowMs, rng);
+        if (!config.enabled() || config.quests().isEmpty()) {
+            return List.of();
+        }
         Set<String> unlockTargets = collectAllUnlockTargets(config);
         List<QuestView> views = new ArrayList<>();
 
