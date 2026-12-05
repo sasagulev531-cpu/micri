@@ -111,7 +111,7 @@ public final class JobsPlugin extends JavaPlugin {
         WorkMenu.class.getName();
         MenuManager.class.getName();
 
-        getLogger().info("FCP Jobs enabled");
+        getLogger().info("FCP Jobs v" + getPluginMeta().getVersion() + " enabled");
     }
 
     private void bind(String name, CommandExecutor executor) {
