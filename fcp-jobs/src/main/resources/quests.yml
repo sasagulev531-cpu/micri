@@ -1,0 +1,36 @@
+# =====================================================================
+# plugins/FCP-Jobs/quests.yml — Рабочий конфиг заданий Шахтёра (формат v2)
+# =====================================================================
+# По умолчанию система квестов ВЫКЛЮЧЕНА (`enabled: false`, `quests: []`),
+# чтобы на сервере не появлялись никакие задания и кнопка в /work была скрыта.
+#
+# Чтобы включить квесты:
+#   1) поставьте ниже `enabled: true`;
+#   2) скопируйте нужные задания из `plugins/FCP-Jobs/quests.example.yml` в `quests:`;
+#   3) выполните `/qadmin validate` и `/qadmin reload` (выключить в 1 клик: `/qadmin off`).
+# =====================================================================
+
+version: 2
+enabled: false
+
+defaults:
+  timezone: "Europe/Moscow"
+  accept: auto
+  require-working: true
+
+security:
+  reward-commands-whitelist: []
+
+periods:
+  daily:
+    template: daily
+    count: 3
+  weekly:
+    template: weekly
+    count: 3
+  monthly:
+    template: interval
+    days: 30
+    count: 1
+
+quests: []
