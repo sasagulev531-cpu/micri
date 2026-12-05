@@ -74,11 +74,8 @@ public class WorkMenuListener implements Listener {
             return;
         }
 
-        // Слот 12 - Задачи шахтёра (доступен ТОЛЬКО если квесты включены и не пусты)
+        // Слот 12 - Задачи шахтёра (всегда открывает меню квестов напрямую)
         if (slot == 12) {
-            if (!WorkMenu.shouldShowQuestButton(settings)) {
-                return;
-            }
             MenuManager.removeMenu(p.getUniqueId());
             if (!p.hasPermission("fcp.jobs.quests")) {
                 p.closeInventory();

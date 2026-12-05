@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * /quests — открытие GUI задач работ. Если квесты отключены или пусты, меню не открывается.
+ * /quests — всегда открывает GUI разделов квестов работ (даже если список заданий пока пуст).
  */
 public final class QuestsCommand implements CommandExecutor {
 
@@ -29,10 +29,6 @@ public final class QuestsCommand implements CommandExecutor {
         }
         if (!p.hasPermission("fcp.jobs.quests")) {
             p.sendMessage(color.color(Msg.PREFIX + "&cНет прав."));
-            return true;
-        }
-        if (settings == null || !settings.questsEnabled() || settings.questsConfigV2().quests().isEmpty()) {
-            p.sendMessage(color.color(Msg.PREFIX + "&eКвесты сейчас отключены."));
             return true;
         }
         new QuestsHubMenu(quests, settings).open(p);

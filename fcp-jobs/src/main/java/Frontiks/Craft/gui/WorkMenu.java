@@ -73,10 +73,8 @@ public class WorkMenu {
             inv.setItem(i, glass);
         }
 
-        // Кнопка "Задачи шахтёра" (слот 12) — показывается ТОЛЬКО если квесты включены и не пусты
-        if (shouldShowQuestButton(eff)) {
-            inv.setItem(12, createQuestButton());
-        }
+        // Кнопка "Задачи шахтёра" (слот 12) — всегда на месте, открывает меню квестов (даже если список пока пуст)
+        inv.setItem(12, createQuestButton());
 
         // Кнопка "Начать/Закончить работу" (слот 14)
         inv.setItem(14, createWorkButton(p));

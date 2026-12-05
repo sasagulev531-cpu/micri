@@ -183,9 +183,16 @@ public final class MiningSettings {
      * и перезагружает конфиг (для /qadmin off, Задача 3.6).
      */
     public boolean forceDisableQuestsOnDisk() {
+        return patchQuestsEnabledOnDisk(false);
+    }
+
+    public boolean forceEnableQuestsOnDisk() {
+        return patchQuestsEnabledOnDisk(true);
+    }
+
+    private boolean patchQuestsEnabledOnDisk(boolean targetEnabled) {
         if (plugin == null) {
-            this.questsConfigV2 = QuestV2Models.QuestsConfig.empty();
-            this.questsEnabled = false;
+            this.questsEnabled = targetEnabled;
             return true;
         }
         try {
@@ -197,34 +204,38 @@ public final class MiningSettings {
             File qFile = new File(dataFolder, "quests.yml");
             String current = qFile.exists()
                     ? Files.readString(qFile.toPath(), StandardCharsets.UTF_8)
-                    : "version: 2\nenabled: false\nquests: []\n";
-            String patched = patchYamlEnabledFalse(current);
+                    : "version: 2\nenabled: " + targetEnabled + "\nquests: []\n";
+            String patched = patchYamlEnabled(current, targetEnabled);
             Files.writeString(qFile.toPath(), patched, StandardCharsets.UTF_8);
             reload();
-            plugin.getLogger().info("[QuestsConfig] Квесты принудительно отключены (/qadmin off) в plugins/FCP-Jobs/quests.yml.");
+            plugin.getLogger().info("[QuestsConfig] enabled: " + targetEnabled + " записано в plugins/FCP-Jobs/quests.yml.");
             return true;
         } catch (Exception e) {
-            plugin.getLogger().severe("[QuestsConfig] Не удалось записать enabled: false в quests.yml: " + e.getMessage());
+            plugin.getLogger().severe("[QuestsConfig] Не удалось обновить enabled в quests.yml: " + e.getMessage());
             return false;
         }
     }
 
     /** Аккуратная замена/вставка верхнеуровневого ключа enabled: false без перезаписи quests: и комментариев. */
     public static String patchYamlEnabledFalse(String rawYaml) {
+        return patchYamlEnabled(rawYaml, false);
+    }
+
+    public static String patchYamlEnabled(String rawYaml, boolean targetEnabled) {
         if (rawYaml == null || rawYaml.isBlank()) {
-            return "version: 2\nenabled: false\nquests: []\n";
+            return "version: 2\nenabled: " + targetEnabled + "\nquests: []\n";
         }
         java.util.regex.Pattern topEnabled = java.util.regex.Pattern.compile("(?m)^enabled\\s*:.*$");
         java.util.regex.Matcher m = topEnabled.matcher(rawYaml);
         if (m.find()) {
-            return m.replaceFirst("enabled: false");
+            return m.replaceFirst("enabled: " + targetEnabled);
         }
         java.util.regex.Pattern topVersion = java.util.regex.Pattern.compile("(?m)^(version\\s*:.*)$");
         java.util.regex.Matcher vm = topVersion.matcher(rawYaml);
         if (vm.find()) {
-            return vm.replaceFirst("$1\nenabled: false");
+            return vm.replaceFirst("$1\nenabled: " + targetEnabled);
         }
-        return "enabled: false\n" + rawYaml;
+        return "enabled: " + targetEnabled + "\n" + rawYaml;
     }
 
     public String questsSource() { return questsSource; }

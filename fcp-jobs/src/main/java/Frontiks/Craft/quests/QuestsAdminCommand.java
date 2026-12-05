@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 public final class QuestsAdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = List.of("status", "off", "validate", "reload");
+    private static final List<String> SUBS = List.of("status", "on", "off", "validate", "reload");
 
     private final QuestManager quests;
     private final MiningSettings settings;
@@ -40,6 +40,18 @@ public final class QuestsAdminCommand implements CommandExecutor, TabCompleter {
 
         String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "on" -> {
+                boolean saved = settings.forceEnableQuestsOnDisk();
+                quests.syncPoolsAndTopUp();
+                if (saved) {
+                    sender.sendMessage(color.color(Msg.PREFIX
+                            + "&aКвесты ВКЛЮЧЕНЫ (&fenabled: true &aв quests.yml). Загружено заданий: &f"
+                            + settings.questsConfigV2().quests().size() + "&a."));
+                } else {
+                    sender.sendMessage(color.color(Msg.PREFIX
+                            + "&cНе удалось обновить quests.yml на диске — проверьте консоль сервера."));
+                }
+            }
             case "off" -> {
                 boolean saved = settings.forceDisableQuestsOnDisk();
                 int cleaned = quests.clearAllBucketsAndFlush();
@@ -65,7 +77,7 @@ public final class QuestsAdminCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(color.color("  " + line));
                 }
             }
-            default -> sender.sendMessage(color.color(Msg.PREFIX + "&eИспользование: /" + label + " <status|off|validate|reload>"));
+            default -> sender.sendMessage(color.color(Msg.PREFIX + "&eИспользование: /" + label + " <status|on|off|validate|reload>"));
         }
         return true;
     }

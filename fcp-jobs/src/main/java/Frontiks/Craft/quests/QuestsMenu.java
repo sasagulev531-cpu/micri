@@ -121,6 +121,13 @@ public final class QuestsMenu {
             inv.setItem(guiSlot, buildQuestCard(player, view));
         }
 
+        if (views.isEmpty()) {
+            inv.setItem(22, named(Material.BOOK, "&eЗаданий пока нет", List.of(
+                    "&7Сейчас список активных задач пуст.",
+                    "&7Загляните сюда позже!"
+            )));
+        }
+
         if (page > 0) {
             inv.setItem(45, named(Material.ARROW, "&e« Предыдущая страница", List.of("&7Страница " + page)));
         }
