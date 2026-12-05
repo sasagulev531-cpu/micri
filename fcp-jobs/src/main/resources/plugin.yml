@@ -1,5 +1,5 @@
 name: FCP-Jobs
-version: '${project.version}'
+version: 2.1.0
 main: Frontiks.Craft.plugins.jobs.JobsPlugin
 api-version: '1.21'
 author: Frontiks

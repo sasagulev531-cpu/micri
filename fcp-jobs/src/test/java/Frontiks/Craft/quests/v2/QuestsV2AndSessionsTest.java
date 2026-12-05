@@ -654,4 +654,25 @@ class QuestsV2AndSessionsTest {
         assertTrue(patched.contains("# мой комментарий"));
         assertTrue(patched.contains("- id: keep_me"));
     }
+
+    // Автопроверка синхронности версии между fcp-jobs/pom.xml и plugin.yml
+    @Test
+    void versionInPomMatchesPluginYml() throws Exception {
+        java.nio.file.Path pomPath = java.nio.file.Path.of("pom.xml");
+        if (!java.nio.file.Files.exists(pomPath)) {
+            pomPath = java.nio.file.Path.of("fcp-jobs/pom.xml");
+        }
+        String pom = java.nio.file.Files.readString(pomPath, StandardCharsets.UTF_8);
+        var m = java.util.regex.Pattern.compile("<artifactId>fcp-jobs</artifactId>\\s*<version>([^<]+)</version>").matcher(pom);
+        assertTrue(m.find(), "В fcp-jobs/pom.xml должна быть указана <version>");
+        String pomVer = m.group(1).trim();
+
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("plugin.yml")) {
+            assertNotNull(in);
+            String pluginYml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            var pm = java.util.regex.Pattern.compile("(?m)^version:\\s*['\"]?([^'\"\\s]+)['\"]?\\s*$").matcher(pluginYml);
+            assertTrue(pm.find(), "В plugin.yml должна быть строка version:");
+            assertEquals(pomVer, pm.group(1).trim(), "Версии в fcp-jobs/pom.xml и plugin.yml обязаны совпадать!");
+        }
+    }
 }
